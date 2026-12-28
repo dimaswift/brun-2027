@@ -3,7 +3,14 @@ const $=id=>document.getElementById(id);
 const c=$('scene'),ctx=c.getContext('2d'), stage=$('stage'), start=$('start');
 const head=new Image(),dizzyHead=new Image(),fruit=new Image();
 head.src='brun.webp';dizzyHead.src='stunned.webp';fruit.src='mandarin.svg';
-const stunDuration=3,stunSpeed=.2;
+// Оглушение и защита используют один таймер игрового времени.
+const stunDuration=3,stunSpeed=.2,rampRate=.7;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let ground=.80;
+function protectedNow(){return stun>0&&lives>0}
+function setGround(){
+ if(mode==='play')ground=Math.min(.86,($('controls').offsetTop/h)-.028);
+}
 const {sin,cos,PI,abs,min,max,random}=Math;
 const clamp=(v,l,h)=>min(h,max(l,v));
 let w,h,lane,x=0,goal=0,dir=0,clock=0,step=0,lean=0,mode='intro',time=0,score=0,series=0,best=0;
@@ -14,7 +21,7 @@ $('introBest').textContent=best?'✦  Рекорд — '+best+'  ✦':'';
 function fit(){
  w=stage.clientWidth;h=stage.clientHeight;lane=min(w,h*.62);
  const d=min(2.5,devicePixelRatio||1);
- c.width=w*d;c.height=h*d;ctx.setTransform(d,0,0,d,0,0);
+ setGround();c.width=w*d;c.height=h*d;ctx.setTransform(d,0,0,d,0,0);
 }
 fit();window.addEventListener('resize',fit);
 function beep(freq,end,len=.13,type='sine'){
@@ -58,6 +65,7 @@ function screen(s){
  mode=s;stage.dataset.mode=s;
  $('call').hidden=$('radio').hidden=true;dir=0;goal=x;
  $('intro').hidden=s!=='intro';$('hud').hidden=$('controls').hidden=$('phase').hidden=s!=='play';
+ setGround();
  $('letter').hidden=s!=='end'&&s!=='pause';start.hidden=s==='play';
  $('toast').hidden=$('quip').hidden=true;toast=quip=0;
  start.textContent=s==='pause'?'Вперёд, Бруныч!':s==='end'?'Ещё виток!':'На прогулку!';
@@ -77,11 +85,11 @@ function stats(){
  $('score').textContent=score;
  $('lives').setAttribute('aria-label','Осталось жизней — '+lives);
  Array.from($('lives').children).forEach((el,i)=>el.classList.toggle('empty',i>=lives));
- const ready=cooldown<=0,hot=saucer&&saucer.age<charge;
- $('phase').textContent=!lives?'ПРОГУЛКА ОКОНЧЕНА':seconds?'✦ ОГЛУШЁН • '+seconds+' с ✦':'ВИТОК '+(phase+1)+'　✦　РЕКОРД '+best;
+ const ready=cooldown<=0,hot=saucer&&saucer.age<charge&&stun<=charge-saucer.age;
+ $('phase').textContent=!lives?'ПРОГУЛКА ОКОНЧЕНА':seconds?'✦ НЕУЯЗВИМ • '+seconds+' с ✦':'ВИТОК '+(phase+1)+'　✦　РЕКОРД '+best;
  bark.classList.toggle('cool',!ready);bark.classList.toggle('alert',ready&&!!hot);
  bark.style.setProperty('--ready',(100-100*cooldown/6.5)+'%');
- bark.firstElementChild.textContent=ready?'Гав!':(Math.ceil(10*cooldown)/10).toFixed(1).replace('.',',')+' с';
+ bark.firstElementChild.textContent=ready?'ГАВ!':(Math.ceil(10*cooldown)/10).toFixed(1).replace('.',',')+' с';
  bark.lastElementChild.textContent=ready?(fine?'Пробел':'Отпугнуть'):'Вдыхаю';
  bark.setAttribute('aria-disabled',String(!ready))
 }
@@ -182,13 +190,14 @@ function burst(px,py,n){
 }
 const charge=2.1;
 function warning(){
+ if(stun>charge-saucer.age)return;
  const defend=cooldown<charge-saucer.age;
  say(defend?'НЛО крадёт мандарины! Жми «Гав!»':'Уходи из луча! Спасай мандарины!',charge-saucer.age,5);
 }
 function advanceUfo(dt){
  if(time>=nextFlight){
   saucer={x:clamp(x,-.34,.34),age:0,lost:0};
-  nextFlight=time+max(4.65,7.3-time*.048)+random()*.65;
+  nextFlight=time+max(4.65,7.3-time*rampRate*.048)+random()*.65;
   warning();beep(200,640,.42,'triangle');
  }
  const u=saucer;
@@ -196,7 +205,10 @@ function advanceUfo(dt){
  u.age+=dt;
  if(u.age>=charge&&!u.fired){
   u.fired=true;
-  if(abs(u.x-x)<.154){
+  if(abs(u.x-x)<.154&&protectedNow()){
+   say('Щит на месте. Мандарины тоже!',1.55,5);
+   burst(x,ground-.23,8);
+  }else if(abs(u.x-x)<.154){
    u.lost=min(3,score);u.origin=x;
    score-=u.lost;series=0;
    if(u.lost){
@@ -229,7 +241,7 @@ function tick(dt){
   return
  }
  time+=dt;
- const section=Math.floor(time/12);
+ const section=Math.floor(time*rampRate/12);
  if(section!==phase){
   phase=section;
   if(phase<=2)say(phase===1?'Мандарины пошли в занос.':'Держись за уши. Ускоряемся!',2,3);
@@ -251,10 +263,14 @@ function tick(dt){
  for(const it of items){
   it.y+=dt*it.speed;
   it.x=it.start+it.drift*sin(min(PI,(it.y+.04)*4.53));
-  const line=.861-224*scale()/h;
+  const line=ground-224*scale()/h;
   if(!it.miss&&it.y>=line-.024&&it.y<=line+.052&&abs(it.x-x)<(it.boot?46:57)*scale()/lane+.021){
    it.done=true;
    if(it.boot){
+    if(protectedNow()){
+     burst(it.x,it.y,6);
+     continue;
+    }
     stun=stunDuration;lives--;series=0;beep(260,63,.26,'triangle');
     if(!lives){
      $('stock').classList.remove('taken');
@@ -272,7 +288,7 @@ function tick(dt){
    it.miss=true;if(!it.boot){series=0;if(toast<=0&&random()<.45)say(pick(chatter.miss))}
   }
  }
- items=items.filter(it=>!it.done&&it.y<.881);
+ items=items.filter(it=>!it.done&&it.y<ground+.02);
 }
 function oval(x,y,rx,ry,col,angle=0){
  ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,rx,ry,angle,0,2*PI);ctx.fill()
@@ -322,8 +338,18 @@ function dizzyStars(elapsed){
  ctx.restore()
 }
 function dog(){
- const play=mode==='play',s=scale(),px=w/2+(play?x*lane:0),py=h*(play ? .86 : mode==='end'&&message ? .843 : .824),swing=sin(step),hop=4*abs(swing)+10*sin(bump/.27*PI)+13*sin(PI*pet/.65);
+ const play=mode==='play',s=scale(),px=w/2+(play?x*lane:0),py=h*(play ? ground : mode==='end'&&message ? .843 : .824),swing=sin(step),hop=4*abs(swing)+10*sin(bump/.27*PI)+13*sin(PI*pet/.65);
  ctx.save();ctx.translate(px,py);ctx.scale(s,s);oval(0,0,60,8,'#264e804f');
+ if(play&&protectedNow()){
+  const elapsed=stunDuration-stun;
+  // Щит остаётся видимым даже между вспышками спрайта.
+  oval(0,-118,96,124,'#4ef9ff24');
+  ctx.beginPath();ctx.ellipse(0,-118,96,124,0,0,2*PI);
+  ctx.strokeStyle='#a5faff';ctx.lineWidth=2;ctx.stroke();
+  ctx.beginPath();ctx.ellipse(0,-118,96,124,0,-PI/2,-PI/2+2*PI*stun/stunDuration);
+  ctx.strokeStyle='#51e4ff';ctx.lineWidth=5;ctx.stroke();
+  if(!reducedMotion.matches&&elapsed%.4>.26){ctx.restore();return}
+ }
  // Hind paws move out of phase. The planted foot stays on the moon.
  for(let k of [-1,1]){
   const lift=max(0,k*swing),fx=k*(16+5*lift)+lean*16*cos(step)*k,fy=-10-21*lift;
@@ -376,11 +402,11 @@ function drawUfo(u){
  const cx=w/2+u.x*lane,cy=h*.31,r=lane*.154;
  ctx.save();ctx.translate(cx,cy);
  const urgent=u.age>1.45,ink=u.lost?'#ffb537':urgent?'#ff8259':'#ffce6b';
- const grad=ctx.createLinearGradient(0,0,0,h*.55);
+ const grad=ctx.createLinearGradient(0,0,0,h*(ground-.31));
  grad.addColorStop(0,ink+'8a');grad.addColorStop(1,ink+'33');
- ctx.beginPath();ctx.moveTo(-.44*r,0);ctx.lineTo(-r,h*.555);ctx.lineTo(r,h*.555);ctx.lineTo(.44*r,0);
+ ctx.beginPath();ctx.moveTo(-.44*r,0);ctx.lineTo(-r,h*(ground-.305));ctx.lineTo(r,h*(ground-.305));ctx.lineTo(.44*r,0);
  ctx.fillStyle=grad;ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=1.6;ctx.stroke();
- oval(0,h*.55,r,.011*h,ink+'8a');
+ oval(0,h*(ground-.31),r,.011*h,ink+'8a');
  ctx.scale(r/62,r/62);
  ctx.translate(0,sin(u.age*6)*4);
  oval(0,-9,32,28,'#94ece3');oval(0,-10,28,25,'#2e6687');
@@ -394,7 +420,7 @@ function drawUfo(u){
 // Показываем ровно столько мандаринов, сколько забрала тарелка.
 function drawLoss(u){
  const age=u.age-charge,origin=w/2+u.origin*lane,dest=w/2+u.x*lane;
- const base=h*.86-215*scale();
+ const base=h*ground-215*scale();
  ctx.save();
  for(let i=0;i<u.lost;i++){
   const t=clamp((age-.15*i)/.86,0,1);
@@ -430,7 +456,7 @@ function draw(){
  if(mode==='play'&&saucer)drawUfo(saucer);
  if(mode==='play'&&wave>0){
   ctx.save();ctx.strokeStyle='#fff0c1';ctx.lineWidth=3;ctx.globalAlpha=wave/.58;
-  for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(w/2+x*lane,.86*h-161*scale(),lane*(.58-wave+i*.05)*2,0,2*PI);ctx.stroke()}
+  for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(w/2+x*lane,ground*h-161*scale(),lane*(.58-wave+i*.05)*2,0,2*PI);ctx.stroke()}
   ctx.restore()
  }
  if(mode==='play')for(const it of items){
