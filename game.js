@@ -8,7 +8,9 @@ const {sin,cos,PI,abs,min,max,random}=Math;
 const clamp=(v,l,h)=>min(h,max(l,v));
 let w,h,lane,x=0,goal=0,dir=0,clock=0,step=0,lean=0,mode='intro',time=0,score=0,series=0,best=0;
 let items=[],particles=[],next=0,index=0,bump=0,stun=0,toast=0,pet=0,audio,sound=true;
-try{best=Number(localStorage.brunLunaBest)||0}catch{}
+let lives=3,peak=0,message='',radioTime=0,nextFlight=5,landing=0;
+try{best=Number(localStorage.getItem('brunEndlessBest'))||0}catch{}
+$('introBest').textContent=best?'✦  Рекорд — '+best+'  ✦':'';
 function fit(){
  w=stage.clientWidth;h=stage.clientHeight;lane=min(w,h*.62);
  const d=min(2.5,devicePixelRatio||1);
@@ -31,15 +33,14 @@ $('sound').onclick=()=>{
  $('sound').setAttribute('aria-label',sound?'Выключить звук':'Включить звук');beep(330,760)
 };
 const bark=$('bark'),fine=matchMedia('(pointer:fine)').matches;
-const target=18,duration=36;
-let cooldown=0,wave=0,saucer=null,phase=0,flight=0,barks=0,saves=0,hits=0,quip=0,quipNo=0;
+let cooldown=0,wave=0,saucer=null,phase=0,quip=0,quipNo=0;
 const previous=new Map();
 function pick(lines){
  const i=previous.has(lines)?(previous.get(lines)+1+Math.floor(random()*(lines.length-1)))%lines.length:Math.floor(random()*lines.length);
  previous.set(lines,i);return lines[i]
 }
 const chatter={
- boot:['−2. По шлему. ГОСТ соблюдён.','−2. Размер мой. Место странное.','−2. Полина, вас теперь две.','−2. Посылка от бабушки.','−2. О, новые созвездия!'],
+ boot:['−1 ♥  По шлему. ГОСТ соблюдён.','−1 ♥  Размер мой. Место странное.','−1 ♥  Полина, вас теперь две.','−1 ♥  Посылка от бабушки.','−1 ♥  О, новые созвездия!'],
  miss:['Упал. Правило пяти секунд?','Этот оставим на развод.','Это был спутник. Наверное.','Минус один повод чистить кожуру.'],
  catch:['Полина, а где мясной отдел?','Я на диете. Ты чистишь.','Шлем есть. Салфеток нет.','Начальник склада — я.','Кожуру под коврик?','Пахнет Новым годом. Через шлем.'],
  repel:['Улетели жаловаться Полине.','Переговоры прошли громко.','Зря они нажали на звонок.','Дипломатия. Краткий курс.','Первый контакт. И последний.'],
@@ -47,15 +48,15 @@ const chatter={
  shoe:['Обувь снята с орбиты.','Валенок вернулся к бабушке.','На Землю. В прихожую.'],
  pet:['Полина, шлем в отпечатках!','Ещё за ушком. Левее.','Мне за это положен сыр.','Я вообще-то на службе.','Да, это кнопка «хороший мальчик».'],
  pause:['Сел. Мне сказали «сидеть».\nЯ решил не уточнять, кто именно.','Проверяю запасы кислорода.\nИ сыра. Кислород пока есть.','Вышел на пять минут.\nПо местному времени это две недели.'],
- win:['Облетел всю галактику.\nЛучшее место во Вселенной —\nрядом с тобой на диване.','Мандарины доставил. Орден не надо.\nПочеши за ушком. Только шлем\nсначала сними.','Ты загадывай желание.\nЯ своё уже загадал. Ты, я и ещё\nпять минуточек на улице.'],
- lose:['Полина, мы почти успели!\nОстальные мандарины я закопал.\nКарту тоже.','Нас подвела гравитация.\nКстати, дома я тоже ничего\nсо стола не ронял.','План не выполнен. Зато Луна\nтеперь пахнет мандаринами.\nИ немного мной.']
+ home:['Полина, я собрал полный комплект.\nДва валенка на лапы, один на голову.','Всё, я нагулялся.\nА можно ещё пять минуточек?','На Луне нет ни одной лужи.\nКак тут вообще гуляют?','С Новым годом, Полина!\nЯ домой. Мне ещё ёлку сторожить.']
 };
 function woof(){
  beep(390,85,.15,'triangle');
  setTimeout(()=>beep(300,78,.17,'triangle'),105);
 }
 function screen(s){
- mode=s;stage.dataset.mode=s;dir=0;goal=x;
+ mode=s;stage.dataset.mode=s;
+ $('call').hidden=$('radio').hidden=true;dir=0;goal=x;
  $('intro').hidden=s!=='intro';$('hud').hidden=$('controls').hidden=$('phase').hidden=s!=='play';
  $('letter').hidden=s!=='end'&&s!=='pause';start.hidden=s==='play';
  $('toast').hidden=$('quip').hidden=true;toast=quip=0;
@@ -63,18 +64,21 @@ function screen(s){
 }
 let priority=0;
 function say(s,sec=1.65,level=1){
- if(toast>0&&level<priority)return;
+ if((radioTime>0&&level<4)||(toast>0&&level<priority))return;
+ $('radio').hidden=true;
  $('toast').textContent=s;$('toast').hidden=false;toast=sec;priority=level;
 }
 let renderedStats='';
 function stats(){
  const seconds=Math.ceil(stun);
- const key=[score,Math.ceil(duration-time),phase,seconds,Math.ceil(cooldown*10),!!saucer,saucer?.fired].join();
+ const key=[score,lives,best,phase,seconds,Math.ceil(cooldown*10),!!saucer,saucer?.fired].join();
  if(key===renderedStats)return;
  renderedStats=key;
- $('score').textContent=score+' / '+target;$('timer').textContent=Math.ceil(max(0,duration-time));
- const ready=cooldown<=0,hot=saucer&&saucer.age<2.1;
- $('phase').textContent=seconds?'✦ ОГЛУШЁН • '+seconds+' с ✦':['I  •  ЛУННЫЙ ШАГ','II  •  БОКОВОЙ СНОС','III  •  ЗВЕЗДОПАД'][phase];
+ $('score').textContent=score;
+ $('lives').setAttribute('aria-label','Осталось жизней — '+lives);
+ Array.from($('lives').children).forEach((el,i)=>el.classList.toggle('empty',i>=lives));
+ const ready=cooldown<=0,hot=saucer&&saucer.age<charge;
+ $('phase').textContent=!lives?'ПРОГУЛКА ОКОНЧЕНА':seconds?'✦ ОГЛУШЁН • '+seconds+' с ✦':'ВИТОК '+(phase+1)+'　✦　РЕКОРД '+best;
  bark.classList.toggle('cool',!ready);bark.classList.toggle('alert',ready&&!!hot);
  bark.style.setProperty('--ready',(100-100*cooldown/6.5)+'%');
  bark.firstElementChild.textContent=ready?'Гав!':(Math.ceil(10*cooldown)/10).toFixed(1).replace('.',',')+' с';
@@ -83,39 +87,62 @@ function stats(){
 }
 function begin(){
  beep(280,690);start.blur();
- if(mode==='pause'){screen('play');stats();if(saucer&&!saucer.fired)say('Уйди из луча!',1.5,5);return}
+ if(mode==='pause'){screen('play');stats();if(saucer&&!saucer.fired)warning();return}
  items=[];particles=[];x=time=next=score=series=index=stun=pet=bump=0;
- phase=cooldown=wave=flight=barks=hits=saves=0;saucer=null;
+ phase=cooldown=wave=peak=landing=radioTime=0;
+ lives=3;message='';nextFlight=5;saucer=null;
  screen('play');stats();say(fine?'Мышь или стрелки. Пробел — гав!':'Веди пальцем. Лови шлемом!',2.25)
 }
 start.onclick=begin;
 function pause(){
- if(mode!=='play')return;
+ if(mode!=='play'||landing)return;
  screen('pause');$('rank').textContent='ЦЕНТР УПРАВЛЕНИЯ ПРОГУЛКОЙ';$('greet').textContent='Технический нюх';
- $('words').innerText=pick(chatter.pause);$('record').textContent='Собрано '+score+' из '+target;
+ $('words').innerText=pick(chatter.pause);$('record').textContent='В запасе — '+score+'   •   Рекорд — '+best;
 }
 $('pause').onclick=pause;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('blur',()=>{dir=0;if(mode==='play')pause()});
+function recordCatch(){
+ peak=max(score,peak);
+ if(score<=best)return;
+ best=score;
+ try{localStorage.setItem('brunEndlessBest',String(best))}catch{}
+ // One call per record-breaking run, even if a later theft drops the score.
+ if(!message){
+  message=nextPraise();
+  $('transmission').textContent=message;
+  radioTime=4.8;
+  if(priority<4){$('toast').hidden=true;toast=0}
+  beep(560,1270,.28);
+ }
+}
 function finish(){
- const win=score>=target;
- best=max(score,best);try{localStorage.brunLunaBest=best}catch{}
- screen('end');items=[];stun=0;lean=0;saucer=null;wave=0;
- $('rank').textContent=score>=26?'ГЕРОЙ ДИВАННОЙ СИСТЕМЫ':win?(saves>=3?'ГРОЗА ЛЕТАЮЩИХ ТАРЕЛОК':'ЗАСЛУЖЕННЫЙ ПЁС ЛУНЫ'):hits>2?'ЛЁТЧИК-ИСПЫТАТЕЛЬ ВАЛЕНОК':'ПОЧЁТНЫЙ ПАССАЖИР';
- $('greet').innerText='С Новым годом,\nПолина!';
- $('words').innerText=pick(win?chatter.win:chatter.lose)+'\nТвой Брун Бруныч';
- $('record').textContent='Мандарины '+score+' / 18   •   Рекорд '+best+'   •   Гав × '+barks;
- beep(280,win?1100:480,.4);
- burst(-.34,.59,win?35:10);burst(.34,.59,win?35:10);
+ screen('end');items=[];stun=0;lean=0;saucer=null;wave=0;radioTime=0;
+ $('stock').classList.remove('taken');
+ if(message){
+  $('letter').hidden=true;
+  $('personal').textContent=peak;
+  $('left').textContent=score===peak?'за прогулку':'•   осталось в запасе — '+score;
+  $('congrats').textContent=message;
+  $('call').hidden=false;
+  burst(-.38,.38,22);burst(.38,.38,22);
+  beep(280,1100,.4);
+ }else{
+  $('rank').textContent='ЛЁТЧИК-ИСПЫТАТЕЛЬ ВАЛЕНОК';
+  $('greet').textContent='Пора домой!';
+  $('words').innerText=pick(chatter.home)+'\nТвой Брун Бруныч';
+  $('record').innerText='В запасе — '+score+'   •   Максимум за игру — '+peak+'\nЛичный рекорд — '+best;
+  beep(280,110,.4);
+ }
 }
 function shout(){
- if(mode!=='play'||cooldown>0)return;
- cooldown=6.5;wave=.58;barks++;woof();
+ if(mode!=='play'||landing||cooldown>0)return;
+ cooldown=6.5;wave=.58;woof();
  const remove=items.filter(a=>a.boot&&!a.miss);
  for(const a of remove)burst(a.x,a.y,12);
  items=items.filter(a=>!a.boot||a.miss);
- if(saucer&&saucer.age<2.1){
-  burst(saucer.x,.32,30);saucer=null;saves++;say(pick(chatter.repel),1.85,6)
+ if(saucer&&saucer.age<charge){
+  burst(saucer.x,.32,30);saucer=null;say(pick(chatter.repel),1.85,6)
  }else say(pick(remove.length?chatter.shoe:chatter.empty),1.65,3);
  stats()
 }
@@ -131,7 +158,7 @@ stage.addEventListener('pointerdown',e=>{
   return;
  }
  if(mode==='play'){dir=0;stage.setPointerCapture(e.pointerId);point(e)}
- else if(abs(e.clientX-w/2)<h*.16&&e.clientY>h*.43&&e.clientY<h*.85){
+ else if($('call').hidden&&abs(e.clientX-w/2)<h*.16&&e.clientY>h*.43&&e.clientY<h*.85){
   pet=.65;woof();burst(.2,.56,9);
   $('quip').hidden=false;quip=2;$('quip').textContent=chatter.pet[quipNo++%chatter.pet.length]
  }
@@ -153,22 +180,60 @@ document.addEventListener('keyup',e=>{if(['ArrowLeft','ArrowRight','KeyA','KeyD'
 function burst(px,py,n){
  for(let i=0;i<n;i++)particles.push({x:px,y:py,v:(random()-.5)*.8,vy:-.1-random()*.55,life:.45+random()*.7,color:['#ffc746','#f75840','#fff2c0','#60e6ce'][i%4]})
 }
-const encounters=[4.4,11.3,17.1,22.4,27.7,32.6];
+const charge=2.1;
+function warning(){
+ const defend=cooldown<charge-saucer.age;
+ say(defend?'НЛО крадёт мандарины! Жми «Гав!»':'Уходи из луча! Спасай мандарины!',charge-saucer.age,5);
+}
+function advanceUfo(dt){
+ if(time>=nextFlight){
+  saucer={x:clamp(x,-.34,.34),age:0,lost:0};
+  nextFlight=time+max(4.65,7.3-time*.048)+random()*.65;
+  warning();beep(200,640,.42,'triangle');
+ }
+ const u=saucer;
+ if(!u)return;
+ u.age+=dt;
+ if(u.age>=charge&&!u.fired){
+  u.fired=true;
+  if(abs(u.x-x)<.154){
+   u.lost=min(3,score);u.origin=x;
+   score-=u.lost;series=0;
+   if(u.lost){
+    const count=u.lost===1?'1 мандарин':u.lost+' мандарина';
+    say('Утащили '+count+'!',1.75,6);
+    $('stock').classList.add('taken');
+    beep(170,1050,.57,'triangle');bump=.27;
+   }else say('Карман пуст. Забрали образец шерсти.',1.8,5);
+  }else say(pick(['Не прошёл отбор в космонавты.','Забрали пустоту. Пусть изучают.','Собака в луч не входит.']),1.65,5);
+ }
+ if(u.age>charge+(u.lost?1.35:.42)){
+  $('stock').classList.remove('taken');
+  saucer=null;
+ }
+}
 function spawn(){
- const boot=index%4===2||phase===2&&index%8===7;
+ const boot=index%4===2||phase>=2&&index%8===7;
  let pos=index===0?0:(random()-.5)*.75;
  if(items.length&&abs(pos-items.at(-1).x)<.19)pos+=pos>0?-.28:.28;
- const speed=[.32,.393,.475][phase]+random()*.026;
- const drift=(pos>0?-1:1)*[.015,.13,.19][phase];
+ const level=min(phase,2),extra=min(1,max(0,phase-2)/6);
+ const speed=[.32,.393,.475][level]+extra*.13+random()*.026;
+ const drift=(pos>0?-1:1)*[.015,.13,.19][level];
  items.push({x:pos,start:pos,y:-.04,boot,angle:random()*3,speed,drift});
- next+=[.87,.71,.575][phase];index++;
+ next+=[.87,.71,.575][level]-extra*.12;index++;
 }
 function tick(dt){
- time+=dt;if(time>=duration){finish();return}
+ if(landing>0){
+  landing=max(0,landing-dt);stun=max(0,stun-dt);
+  if(!landing)finish();
+  return
+ }
+ time+=dt;
  const section=Math.floor(time/12);
  if(section!==phase){
   phase=section;
-  say(phase===1?'Мандарины пошли в занос.':'Держись за уши. Ускоряемся!',2,3);
+  if(phase<=2)say(phase===1?'Мандарины пошли в занос.':'Держись за уши. Ускоряемся!',2,3);
+  else if(phase<=8)say(pick(['Земля, где тут тормоза?','Ещё кружок. Точно последний.','Ушки в режим полёта!','Полина, я уже на сверхзвуке!']),1.55,2);
   beep(430,920,.28)
  }
  cooldown=max(0,cooldown-dt);wave=max(0,wave-dt);
@@ -181,24 +246,8 @@ function tick(dt){
  const dx=clamp(goal-x,-moveDt*1.44,moveDt*1.44);
  x+=dx;lean+=(clamp(dx/(dt||1),-1,1)-lean)*min(1,dt*12);
  step+=abs(dx)*20+moveDt*4;
- if(time>=next&&time<duration-1.42)spawn();
- if(time>=encounters[flight]){
-  flight++;saucer={x:clamp(x,-.34,.34),age:0};
-  say(cooldown>2.05?'Уйди из луча!':'Уйди из луча или жми «Гав!»',2.08,5);
-  beep(200,640,.42,'triangle');
- }
- if(saucer){
-  const u=saucer;u.age+=dt;
-  if(u.age>=2.1&&!u.fired){
-   u.fired=true;
-   if(abs(u.x-x)<.154){
-    const lost=min(3,score);score-=lost;hits++;series=0;
-    say(lost?'−'+lost+'. Изъято на эксперименты.':'Забрали образец шерсти.',1.8,5);
-    beep(600,82,.35);burst(x,.59,12);bump=.27
-   }else{say(pick(['Не прошёл отбор в космонавты.','Забрали пустоту. Пусть изучают.','Собака в луч не входит.']),1.7,5)}
-  }
-  if(u.age>2.52)saucer=null;
- }
+ if(time>=next)spawn();
+ advanceUfo(dt);
  for(const it of items){
   it.y+=dt*it.speed;
   it.x=it.start+it.drift*sin(min(PI,(it.y+.04)*4.53));
@@ -206,13 +255,16 @@ function tick(dt){
   if(!it.miss&&it.y>=line-.024&&it.y<=line+.052&&abs(it.x-x)<(it.boot?46:57)*scale()/lane+.021){
    it.done=true;
    if(it.boot){
-    stun=stunDuration;hits++;series=0;beep(260,63,.26,'triangle');
-    say(score>=2?pick(chatter.boot):score?'−1. Последний. Зато в обуви.':'Бесплатная примерка.',1.7,3);
-    score=max(0,score-2)
+    stun=stunDuration;lives--;series=0;beep(260,63,.26,'triangle');
+    if(!lives){
+     $('stock').classList.remove('taken');
+     landing=.85;items=[];saucer=null;radioTime=0;
+     say('Третий валенок. Посадка!',.85,8);return
+    }
+    say(pick(chatter.boot),1.7,4);
    }else{
-    series++;score++;bump=.27;burst(it.x,it.y,10);beep(510,1150,.15);
-    if(score===target)say('План есть! Теперь бы сохранить.',1.85,3);
-    else if(series%4===0)say(pick(chatter.catch),1.8,2);
+    series++;score++;recordCatch();bump=.27;burst(it.x,it.y,10);beep(510,1150,.15);
+    if(series%4===0)say(pick(chatter.catch),1.8,2);
     else if(index===3)say('Беру на хранение. За щёку.',1.55)
    }
   }
@@ -254,7 +306,7 @@ function fluff(x,y,rx,ry){
   ctx.beginPath();ctx.arc(x+rx*.86*r*cos(a),y+ry*.88*r*sin(a),1.85+cos(j),a,a+3.5);ctx.stroke()
  }
 }
-function scale(){return mode==='play'?min(lane/548,h/985):min(w/280,h/(mode==='intro'?565:710))}
+function scale(){if(mode==='end'&&message)return min(w/470,h/(h<=520?1860:1600));return mode==='play'?min(lane/548,h/985):min(w/280,h/(mode==='intro'?565:710))}
 function dizzyStars(elapsed){
  ctx.save();
  ctx.translate(0,-89);ctx.rotate(-.08);
@@ -270,7 +322,7 @@ function dizzyStars(elapsed){
  ctx.restore()
 }
 function dog(){
- const play=mode==='play',s=scale(),px=w/2+(play?x*lane:0),py=h*(play?.86:.824),swing=sin(step),hop=4*abs(swing)+10*sin(bump/.27*PI)+13*sin(PI*pet/.65);
+ const play=mode==='play',s=scale(),px=w/2+(play?x*lane:0),py=h*(play ? .86 : mode==='end'&&message ? .843 : .824),swing=sin(step),hop=4*abs(swing)+10*sin(bump/.27*PI)+13*sin(PI*pet/.65);
  ctx.save();ctx.translate(px,py);ctx.scale(s,s);oval(0,0,60,8,'#264e804f');
  // Hind paws move out of phase. The planted foot stays on the moon.
  for(let k of [-1,1]){
@@ -302,7 +354,7 @@ function dog(){
  path('M-13 -75H12',null,'#ffdc97',3);
  oval(0,-111,48,13,'#152651');oval(0,-115,48,14,'#daa862');oval(0,-119,47,14,'#ffeac9');
  const dizzy=play&&stun>0,elapsed=stunDuration-stun;
- ctx.translate(lean*5,-163);ctx.rotate(dizzy?.22*cos(elapsed*7):-.08*swing+.07*sin(clock*2.7));
+ ctx.translate(lean*5,-163);ctx.rotate(dizzy ? .22*cos(elapsed*7) : -.08*swing+.07*sin(clock*2.7));
  const glass=ctx.createLinearGradient(-70,0,75,0);
  glass.addColorStop(0,'#8dc3ec');glass.addColorStop(.24,'#293a69');glass.addColorStop(.75,'#1c2a52');glass.addColorStop(1,'#659adf');
  oval(0,0,79,69,'#3763a6');oval(0,0,77,67,'#ffdaa0');oval(0,0,74.5,65,glass);
@@ -317,13 +369,13 @@ function dog(){
    boot(5+100*t,-82-55*sin(t*PI)+50*t,46,.3+t*4);
   }
  }
- else if(mode==='end'&&score>=target)ctx.drawImage(fruit,-19,-100+2*sin(clock*4),38,38);
+ else if(mode==='end'&&message)ctx.drawImage(fruit,-19,-100+2*sin(clock*4),38,38);
  ctx.restore()
 }
 function drawUfo(u){
  const cx=w/2+u.x*lane,cy=h*.31,r=lane*.154;
  ctx.save();ctx.translate(cx,cy);
- const urgent=u.age>1.45,ink=urgent?'#ff8259':'#ffce6b';
+ const urgent=u.age>1.45,ink=u.lost?'#ffb537':urgent?'#ff8259':'#ffce6b';
  const grad=ctx.createLinearGradient(0,0,0,h*.55);
  grad.addColorStop(0,ink+'8a');grad.addColorStop(1,ink+'33');
  ctx.beginPath();ctx.moveTo(-.44*r,0);ctx.lineTo(-r,h*.555);ctx.lineTo(r,h*.555);ctx.lineTo(.44*r,0);
@@ -336,7 +388,35 @@ function drawUfo(u){
  oval(0,0,51,14,'#f8bb56');oval(0,-3,50,12,'#dc4931');
  for(let i=-2;i<=2;i++)oval(i*18,-3,4,4,sin(clock*10+i)>0?'#ffeca7':'#9c2735');
  ctx.lineWidth=4;ctx.lineCap='round';ctx.strokeStyle='#fffbdd';ctx.beginPath();
- ctx.arc(0,0,56,-PI/2,-PI/2+2*PI*clamp(1-u.age/2.1,0,1));ctx.stroke();
+ ctx.arc(0,0,56,-PI/2,-PI/2+2*PI*clamp(1-u.age/charge,0,1));ctx.stroke();
+ ctx.restore()
+}
+// Показываем ровно столько мандаринов, сколько забрала тарелка.
+function drawLoss(u){
+ const age=u.age-charge,origin=w/2+u.origin*lane,dest=w/2+u.x*lane;
+ const base=h*.86-215*scale();
+ ctx.save();
+ for(let i=0;i<u.lost;i++){
+  const t=clamp((age-.15*i)/.86,0,1);
+  if(!t||t>=1)continue;
+  const px=origin+(dest-origin)*t+(i-(u.lost-1)/2)*lane*.068*sin(PI*t);
+  const py=base+(h*.317-base)*t*t;
+  const size=lane*.102*(1-.5*t);
+  ctx.strokeStyle='#ffef9acc';ctx.lineWidth=2;ctx.beginPath();
+  ctx.moveTo(px,py);ctx.lineTo(px,py+size*.7);ctx.stroke();
+  ctx.shadowBlur=10;ctx.shadowColor='#ffe38a';
+  ctx.drawImage(fruit,px-size/2,py-size/2,size,size);
+ }
+ const sign=u.x>0?-1:1;
+ ctx.shadowBlur=0;
+ ctx.translate(dest+sign*lane*.226,h*.36-.04*h*age);
+ ctx.scale(lane/400,lane/400);
+ ctx.globalAlpha=clamp((1.35-age)*4,0,1);
+ ctx.fillStyle='#a32624';ctx.strokeStyle='#ffdf9a';ctx.lineWidth=2;
+ ctx.beginPath();ctx.roundRect(-42,-20,84,40,20);ctx.fill();ctx.stroke();
+ ctx.font='800 23px Golos, sans-serif';ctx.fillStyle='#fff9dc';
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.fillText('−'+u.lost,-15,1);ctx.drawImage(fruit,4,-15,30,30);
  ctx.restore()
 }
 const flakes=Array.from({length:110},()=>[random(),random(),random()]);
@@ -361,6 +441,7 @@ function draw(){
   ctx.restore()
  }
  dog();
+ if(mode==='play'&&saucer?.lost)drawLoss(saucer);
  for(let p of particles)star(w/2+p.x*lane,p.y*h,min(1,p.life*3)*lane*.018,p.color)
 }
 let last=0;
@@ -375,6 +456,10 @@ function frame(now){
  else step+=dt*(pet?12:5.7);
  if(quip>0&&(quip-=dt)<=0)$('quip').hidden=true;
  if(toast>0&&(toast-=dt)<=0)$('toast').hidden=true;
+ if(mode==='play'){
+  if(radioTime>0&&toast<=0)radioTime=max(0,radioTime-dt);
+  $('radio').hidden=radioTime<=0||toast>0;
+ }
  for(let p of particles){p.x+=p.v*dt;p.y+=p.vy*dt;p.vy+=dt;p.life-=dt}
  particles=particles.filter(p=>p.life>0);draw();requestAnimationFrame(frame)
 }

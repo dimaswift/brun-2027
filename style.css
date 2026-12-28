@@ -27,7 +27,7 @@ svg{width:55%;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;
 #stats img{width:1.55em}
 #stats i{height:55%;width:1px;background:#fff5da55;margin:0 .15em}
 #stats svg{width:1.15em;color:#ffda8b}
-#timer{min-width:1.45em}
+
 #controls{position:absolute;bottom:calc(var(--bot) * .63);width:100%;height:clamp(46px,8dvh,90px);display:grid;place-items:center;color:#143556;font-size:clamp(13px,calc(3.9 * var(--u)),20px)}
 #controls button[data-dir]{top:0;height:100%;width:clamp(72px,19vw,124px);border-radius:34px;background:#174369e6;color:#ffefd0;font:bold 34px/1 system-ui}
 #toast{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--top) + 7dvh);font-size:clamp(14px,calc(4.1 * var(--u)),24px);background:#fff0cd;color:#94311f;padding:.35em 1em;border-radius:40px;white-space:nowrap;pointer-events:none}
@@ -81,3 +81,54 @@ small{display:block;color:#ffda8b;margin-top:1.6dvh;font-size:clamp(12px,1.9dvh,
  #intro .year{font-size:2.65dvh}
 }
 @media(max-aspect-ratio:1/2){#intro{top:calc(var(--top) + 2.8dvh)}#intro h1{margin-top:3dvh}}
+
+/* Рекорды и связь с Землёй */
+#introBest{color:#ffd47d;font-size:min(3.55vw,1.9dvh);font-weight:800;letter-spacing:.06em;margin-top:1.55dvh}
+#stats{width:min(11.25em,62vw);gap:.5em}
+#stock,#lives,#summary{display:flex;align-items:center;justify-content:center;gap:.22em}
+#stock{min-width:3.24em}
+#lives svg{width:1.16em;height:1.16em;fill:#fa5143;stroke:#ffdab0;stroke-width:1.8;transition:opacity .25s,scale .25s}
+#lives svg.empty{fill:#4a4053;stroke:#a8a4b4;opacity:.72;scale:.83}
+#stock.taken{animation:snatch .36s ease 3 alternate}
+@keyframes snatch{50%,100%{color:#ff7356;filter:drop-shadow(0 0 5px #ff5a37);transform:scale(1.14)}}
+#radio{position:absolute;top:calc(var(--top) + clamp(40px,5.7dvh,58px) + 3.65dvh);width:min(95vw,62dvh);left:50%;translate:-50%;display:flex;align-items:center;gap:2%;text-align:left;color:#fff4d6;pointer-events:none;background:linear-gradient(90deg,transparent,#083754f0 18%,#091e43f2 92%,transparent);font-size:min(3.5vw,1.87dvh);padding:.25em .6em .4em 0;line-height:1.21}
+#radio b,#from{display:block;color:#86f9ef;font-size:.81em;letter-spacing:.1em;margin-bottom:.3em}
+#radio .light{width:20%;flex:none}
+.light{position:relative;aspect-ratio:1;filter:drop-shadow(0 0 .9dvh #40ffef80);animation:emerge .55s ease-out both}
+.light img{width:100%;height:100%;display:block}
+.light:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,#50f9ff40 0px,transparent 1.7px,transparent 4px),linear-gradient(0deg,#37e5ffbd,transparent 40%);mask:url(polina.webp) center/contain no-repeat;animation:scan 5s linear infinite}
+@keyframes scan{to{background-position:0 40px,0 0}}
+@keyframes emerge{0%{opacity:0;transform:translateY(12%) scaleY(.5)}40%{opacity:.82}52%{opacity:.47}100%{opacity:1;transform:none}}
+#call{top:calc(var(--top) + 1.8dvh);width:min(94vw,60dvh);display:flex;flex-direction:column;align-items:center}
+#call .year{font-size:min(3vw,1.65dvh)}
+#call h2{font-size:min(11.3vw,6.25dvh);margin:2dvh auto;color:#ffe4a0}
+#summary{font-size:min(4vw,2.1dvh);margin-bottom:1.6dvh;gap:.4em}
+#summary img{width:1.55em}
+#summary b{font-size:1.4em}
+#left{margin-left:.5em}
+.projector{width:min(55vw,26dvh);position:relative;margin:0 auto 2.5dvh}
+.projector:after{content:'';position:absolute;top:96%;left:10%;width:80%;height:7%;border-radius:100%;border:2px solid #70f8ff;background:#84fff336;box-shadow:0 0 14px #18ebe8,inset 0 0 8px #15e7fc}
+.projector .light{transform-origin:50% 100%}
+#from{font-size:min(3.2vw,1.72dvh);font-weight:800;letter-spacing:.16em;margin-bottom:1dvh}
+#congrats{font-size:min(4.38vw,2.38dvh);line-height:1.28;max-width:95%;text-wrap:balance}
+@media(max-height:520px){
+ #radio{top:14.5dvh;font-size:2.55dvh;width:86dvh}
+ #radio .light{width:15%}
+ #introBest{margin-top:.65dvh;font-size:2.8dvh}
+ #call{width:95dvh;top:3dvh}
+ #call .year,#from{font-size:2.6dvh}
+ #call h2{font-size:6.4dvh}
+ #summary{font-size:3dvh}
+ #congrats{font-size:3.55dvh}
+ .projector{width:24dvh}
+}
+@media(prefers-reduced-motion:reduce){.light,.light:after,#stock.taken{animation:none}}
+
+@media(max-height:520px){
+ #sound{right:3%}
+ #pause{left:3%}
+ #congrats{font-size:3.26dvh}
+}
+@media(min-height:521px) and (max-aspect-ratio:1/2){
+ .projector{width:min(60vw,28dvh)}
+}
