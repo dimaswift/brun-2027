@@ -5,34 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#102a46">
 <meta name="robots" content="noindex,nofollow">
-<title>Мандариновый марш • Брун Бруныч, 2027</title>
+<title>Лунный выгул • Брун Бруныч, 2027</title>
 <link rel="icon" href="brun.webp">
 <link rel="preload" href="Lobster.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <main id="stage" data-mode="intro">
 <div id="sky" aria-hidden="true"></div>
-<canvas id="scene" aria-label="Брун Бруныч на задних лапках на заснеженной площади"></canvas>
+<canvas id="scene" aria-label="Брун Бруныч на задних лапках в скафандре на Луне"></canvas>
 <section id="intro">
 <div class="year">БРУН БРУНЫЧ　✦　2027</div>
-<h1>Мандариновый<br><em>марш</em></h1>
-<p>Полина, помоги мне поймать<br>7 мандаринов за 27 секунд.<br>Чур, валенки не ловить!</p>
+<h1>Лунный<br><em>выгул</em></h1>
+<p>Полина, лови 18 мандаринов за 36 секунд!<br>Гони НЛО и валенки кнопкой «Гав!»<br>В космосе всё равно никто не слышит.</p>
 </section>
 <div id="hud" hidden>
 <button id="pause" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M8 5V19M16 5V19" stroke-width="4"/></svg></button>
-<div id="stats"><img src="mandarin.svg" alt="Мандарины"><b id="score">0 / 7</b><i></i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><b id="timer">27</b></div>
+<div id="stats"><img src="mandarin.svg" alt="Мандарины"><b id="score">0 / 18</b><i></i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><b id="timer">36</b></div>
 </div>
 <button id="sound" aria-label="Выключить звук" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/><path id="on" d="M16 9q3 3 0 6M19 6q6 6 0 12"/><path id="off" d="M16 10l5 5m0-5-5 5"/></svg></button>
-<div id="toast" hidden></div>
-<div id="controls" hidden><button data-dir="-1" aria-label="Идти влево">←</button><span>Веди пальцем<br>по экрану</span><button data-dir="1" aria-label="Идти вправо">→</button></div>
+<div id="phase" hidden></div>
+<div id="toast" aria-live="polite" hidden></div>
+<div id="controls" hidden><button data-dir="-1" aria-label="Идти влево">←</button><button id="bark" aria-label="Гав! Прогнать НЛО и валенки"><b>Гав!</b><small>Пробел</small></button><button data-dir="1" aria-label="Идти вправо">→</button></div>
 <section id="letter" hidden aria-live="polite">
 <div class="year" id="rank"></div>
 <h2 id="greet"></h2>
 <p id="words"></p>
 <small id="record"></small>
 </section>
-<button id="start" disabled>Лапки в ход!</button>
+<div id="quip" hidden></div>
+<button id="start" disabled>На прогулку!</button>
 </main>
-<script src="game.js"></script>
+<script src="game.js?v=2"></script>
 </body></html>
