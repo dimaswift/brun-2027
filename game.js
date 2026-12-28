@@ -1,12 +1,13 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const c=$('scene'),ctx=c.getContext('2d'), stage=$('stage'), start=$('start');
-const head=new Image(),fruit=new Image();
-head.src='brun.webp';fruit.src='mandarin.svg';
+const head=new Image(),dizzyHead=new Image(),fruit=new Image();
+head.src='brun.webp';dizzyHead.src='stunned.webp';fruit.src='mandarin.svg';
+const stunDuration=3,stunSpeed=.2;
 const {sin,cos,PI,abs,min,max,random}=Math;
 const clamp=(v,l,h)=>min(h,max(l,v));
 let w,h,lane,x=0,goal=0,dir=0,clock=0,step=0,lean=0,mode='intro',time=0,score=0,series=0,best=0;
-let items=[],particles=[],next=0,index=0,bump=0,hat=0,toast=0,pet=0,audio,sound=true;
+let items=[],particles=[],next=0,index=0,bump=0,stun=0,toast=0,pet=0,audio,sound=true;
 try{best=Number(localStorage.brunLunaBest)||0}catch{}
 function fit(){
  w=stage.clientWidth;h=stage.clientHeight;lane=min(w,h*.62);
@@ -38,7 +39,7 @@ function pick(lines){
  previous.set(lines,i);return lines[i]
 }
 const chatter={
- boot:['−2. По шлему. ГОСТ соблюдён.','−2. Размер мой. Место странное.','−2. Второй, видимо, на Марсе.','−2. Посылка от бабушки.','−2. Всё-таки обувь летает.'],
+ boot:['−2. По шлему. ГОСТ соблюдён.','−2. Размер мой. Место странное.','−2. Полина, вас теперь две.','−2. Посылка от бабушки.','−2. О, новые созвездия!'],
  miss:['Упал. Правило пяти секунд?','Этот оставим на развод.','Это был спутник. Наверное.','Минус один повод чистить кожуру.'],
  catch:['Полина, а где мясной отдел?','Я на диете. Ты чистишь.','Шлем есть. Салфеток нет.','Начальник склада — я.','Кожуру под коврик?','Пахнет Новым годом. Через шлем.'],
  repel:['Улетели жаловаться Полине.','Переговоры прошли громко.','Зря они нажали на звонок.','Дипломатия. Краткий курс.','Первый контакт. И последний.'],
@@ -67,12 +68,13 @@ function say(s,sec=1.65,level=1){
 }
 let renderedStats='';
 function stats(){
- const key=[score,Math.ceil(duration-time),phase,Math.ceil(cooldown*10),!!saucer,saucer?.fired].join();
+ const seconds=Math.ceil(stun);
+ const key=[score,Math.ceil(duration-time),phase,seconds,Math.ceil(cooldown*10),!!saucer,saucer?.fired].join();
  if(key===renderedStats)return;
  renderedStats=key;
  $('score').textContent=score+' / '+target;$('timer').textContent=Math.ceil(max(0,duration-time));
  const ready=cooldown<=0,hot=saucer&&saucer.age<2.1;
- $('phase').textContent=['I  •  ЛУННЫЙ ШАГ','II  •  БОКОВОЙ СНОС','III  •  ЗВЕЗДОПАД'][phase];
+ $('phase').textContent=seconds?'✦ ОГЛУШЁН • '+seconds+' с ✦':['I  •  ЛУННЫЙ ШАГ','II  •  БОКОВОЙ СНОС','III  •  ЗВЕЗДОПАД'][phase];
  bark.classList.toggle('cool',!ready);bark.classList.toggle('alert',ready&&!!hot);
  bark.style.setProperty('--ready',(100-100*cooldown/6.5)+'%');
  bark.firstElementChild.textContent=ready?'Гав!':(Math.ceil(10*cooldown)/10).toFixed(1).replace('.',',')+' с';
@@ -82,7 +84,7 @@ function stats(){
 function begin(){
  beep(280,690);start.blur();
  if(mode==='pause'){screen('play');stats();if(saucer&&!saucer.fired)say('Уйди из луча!',1.5,5);return}
- items=[];particles=[];x=time=next=score=series=index=hat=pet=bump=0;
+ items=[];particles=[];x=time=next=score=series=index=stun=pet=bump=0;
  phase=cooldown=wave=flight=barks=hits=saves=0;saucer=null;
  screen('play');stats();say(fine?'Мышь или стрелки. Пробел — гав!':'Веди пальцем. Лови шлемом!',2.25)
 }
@@ -98,7 +100,7 @@ window.addEventListener('blur',()=>{dir=0;if(mode==='play')pause()});
 function finish(){
  const win=score>=target;
  best=max(score,best);try{localStorage.brunLunaBest=best}catch{}
- screen('end');items=[];hat=0;lean=0;saucer=null;wave=0;
+ screen('end');items=[];stun=0;lean=0;saucer=null;wave=0;
  $('rank').textContent=score>=26?'ГЕРОЙ ДИВАННОЙ СИСТЕМЫ':win?(saves>=3?'ГРОЗА ЛЕТАЮЩИХ ТАРЕЛОК':'ЗАСЛУЖЕННЫЙ ПЁС ЛУНЫ'):hits>2?'ЛЁТЧИК-ИСПЫТАТЕЛЬ ВАЛЕНОК':'ПОЧЁТНЫЙ ПАССАЖИР';
  $('greet').innerText='С Новым годом,\nПолина!';
  $('words').innerText=pick(win?chatter.win:chatter.lose)+'\nТвой Брун Бруныч';
@@ -170,11 +172,15 @@ function tick(dt){
   beep(430,920,.28)
  }
  cooldown=max(0,cooldown-dt);wave=max(0,wave-dt);
- if(dir)goal=clamp(x+dir*dt*1.12,-.4,.4);
+ // Only movement slows down. Split the recovery frame at the exact expiry.
+ const moveDt=dt-(1-stunSpeed)*min(dt,stun);
+ stun=max(0,stun-dt);
+ if(stun<1e-9)stun=0;
+ if(dir)goal=clamp(x+dir*moveDt*1.12,-.4,.4);
  goal=clamp(goal,-.34,.34);
- const dx=clamp(goal-x,-dt*1.44,dt*1.44);
+ const dx=clamp(goal-x,-moveDt*1.44,moveDt*1.44);
  x+=dx;lean+=(clamp(dx/(dt||1),-1,1)-lean)*min(1,dt*12);
- step+=abs(dx)*20+dt*4;
+ step+=abs(dx)*20+moveDt*4;
  if(time>=next&&time<duration-1.42)spawn();
  if(time>=encounters[flight]){
   flight++;saucer={x:clamp(x,-.34,.34),age:0};
@@ -200,7 +206,7 @@ function tick(dt){
   if(!it.miss&&it.y>=line-.024&&it.y<=line+.052&&abs(it.x-x)<(it.boot?46:57)*scale()/lane+.021){
    it.done=true;
    if(it.boot){
-    hat=1.05;hits++;series=0;beep(260,63,.26,'triangle');
+    stun=stunDuration;hits++;series=0;beep(260,63,.26,'triangle');
     say(score>=2?pick(chatter.boot):score?'−1. Последний. Зато в обуви.':'Бесплатная примерка.',1.7,3);
     score=max(0,score-2)
    }else{
@@ -249,6 +255,20 @@ function fluff(x,y,rx,ry){
  }
 }
 function scale(){return mode==='play'?min(lane/548,h/985):min(w/280,h/(mode==='intro'?565:710))}
+function dizzyStars(elapsed){
+ ctx.save();
+ ctx.translate(0,-89);ctx.rotate(-.08);
+ ctx.strokeStyle='#ffda8977';ctx.lineWidth=2;
+ ctx.beginPath();ctx.ellipse(0,0,58,14,0,0,2*PI);ctx.stroke();
+ for(let i=0;i<4;i++){
+  const a=elapsed*4+i*PI/2;
+  ctx.save();ctx.translate(cos(a)*58,sin(a)*14);ctx.rotate(a*.8);
+  const size=12+sin(a)*2;ctx.scale(size,size);
+  path('M0 -1 L.27 -.36 L.96 -.31 L.44 .15 L.59 .81 L0 .47 L-.59 .81 L-.44 .15 L-.96 -.31 L-.27 -.36Z','#ffba26','#fff0ad',.13);
+  ctx.restore()
+ }
+ ctx.restore()
+}
 function dog(){
  const play=mode==='play',s=scale(),px=w/2+(play?x*lane:0),py=h*(play?.86:.824),swing=sin(step),hop=4*abs(swing)+10*sin(bump/.27*PI)+13*sin(PI*pet/.65);
  ctx.save();ctx.translate(px,py);ctx.scale(s,s);oval(0,0,60,8,'#264e804f');
@@ -281,14 +301,22 @@ function dog(){
  for(let j=0;j<3;j++)oval(j*11-12,-84,3,3,['#ff6243','#fddb87','#78eedc'][j]);
  path('M-13 -75H12',null,'#ffdc97',3);
  oval(0,-111,48,13,'#152651');oval(0,-115,48,14,'#daa862');oval(0,-119,47,14,'#ffeac9');
- ctx.translate(lean*5,-163);ctx.rotate(-.08*swing+.07*sin(clock*2.7)+(hat?.19:0));
+ const dizzy=play&&stun>0,elapsed=stunDuration-stun;
+ ctx.translate(lean*5,-163);ctx.rotate(dizzy?.22*cos(elapsed*7):-.08*swing+.07*sin(clock*2.7));
  const glass=ctx.createLinearGradient(-70,0,75,0);
  glass.addColorStop(0,'#8dc3ec');glass.addColorStop(.24,'#293a69');glass.addColorStop(.75,'#1c2a52');glass.addColorStop(1,'#659adf');
  oval(0,0,79,69,'#3763a6');oval(0,0,77,67,'#ffdaa0');oval(0,0,74.5,65,glass);
- ctx.drawImage(head,-70,-50,140,105);
+ ctx.drawImage(dizzy?dizzyHead:head,-70,-50,140,105);
  path('M-58 -30 Q-40 -58 -10 -58',null,'#fff7e2bb',4);
  path('M35 52 Q57 42 65 21',null,'#fbedd59c',2);
- if(hat>0)boot(5,-82,46,.3);
+ if(dizzy){
+  dizzyStars(elapsed);
+  if(elapsed<.46){
+   const t=elapsed/.46;
+   ctx.globalAlpha=1-t*t;
+   boot(5+100*t,-82-55*sin(t*PI)+50*t,46,.3+t*4);
+  }
+ }
  else if(mode==='end'&&score>=target)ctx.drawImage(fruit,-19,-100+2*sin(clock*4),38,38);
  ctx.restore()
 }
@@ -338,7 +366,7 @@ function draw(){
 let last=0;
 function frame(now){
  const dt=min(.2,(now-last)/1000);last=now;
- clock+=dt;pet=max(0,pet-dt);bump=max(0,bump-dt);hat=max(0,hat-dt);
+ clock+=dt;pet=max(0,pet-dt);bump=max(0,bump-dt);
  if(mode==='play'){
   let delta=dt;
   while(delta>0&&mode==='play'){tick(min(.025,delta));delta-=.025}
@@ -350,4 +378,4 @@ function frame(now){
  for(let p of particles){p.x+=p.v*dt;p.y+=p.vy*dt;p.vy+=dt;p.life-=dt}
  particles=particles.filter(p=>p.life>0);draw();requestAnimationFrame(frame)
 }
-Promise.all([head.decode(),fruit.decode()]).then(()=>{start.disabled=false;requestAnimationFrame(frame)}).catch(()=>{start.textContent='Обновить';start.onclick=()=>location.reload();start.disabled=false})
+Promise.all([head.decode(),dizzyHead.decode(),fruit.decode()]).then(()=>{start.disabled=false;requestAnimationFrame(frame)}).catch(()=>{start.textContent='Обновить';start.onclick=()=>location.reload();start.disabled=false})
